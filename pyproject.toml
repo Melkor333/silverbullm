@@ -1,0 +1,19 @@
+[project]
+name = "silverbullm"
+version = "2026.0.0"
+#dynamic = ["version"]
+dependencies = [
+  "deepagents",
+  #"langchain",
+  "langchain-openrouter",
+]
+
+[project.optional-dependencies]
+test = [
+    "pytest",
+    "pyfakefs",
+]
+
+[tool.pytest]
+pythonpath = ["src"]
+addopts = ["--import-mode=importlib"]
