@@ -5,6 +5,7 @@ import hashlib
 import json
 import sys
 from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
 from urllib.parse import quote
 
@@ -12,6 +13,15 @@ import requests
 
 
 SNAPSHOT_FILE = ".silverbullet-sync.json"
+
+
+class SyncStatus(Enum):
+    NEW = "new"
+    UPDATED = "updated"
+    DELETED = "deleted"
+    UNCHANGED = "unchanged"
+    CONFLICT = "conflict"
+    EDITED = "edited"
 
 
 @dataclass
@@ -151,7 +161,8 @@ def sync_file(
     snapshot: dict[str, dict[str, str]],
     local: dict[str, FileState],
     remote_files: dict[str, FileState],
-):
+) -> SyncStatus | None:
+    was_in_snapshot = path in snapshot
     entry = snapshot.get(path, {})
     base_remote = entry.get("remote")
     base_local = entry.get("local")
@@ -188,17 +199,17 @@ def sync_file(
     if not local_exists and not remote_exists:
         if path in snapshot:
             del snapshot[path]
-        return
+        return SyncStatus.DELETED if was_in_snapshot else None
 
     if local_exists and remote_exists and local_hash == remote_hash:
         snapshot[path] = {
             "remote": remote_hash,
             "local": local_hash,
         }
-        return
+        return SyncStatus.NEW if not was_in_snapshot else SyncStatus.UNCHANGED
 
     if not local_changed and not remote_changed:
-        return
+        return SyncStatus.UNCHANGED
 
     if not local_changed and remote_changed:
         if remote_exists:
@@ -210,6 +221,7 @@ def sync_file(
                 "remote": remote_hash,
                 "local": new_hash,
             }
+            return SyncStatus.NEW if not was_in_snapshot else SyncStatus.UPDATED
         else:
             target = root / path
 
@@ -219,7 +231,7 @@ def sync_file(
             if path in snapshot:
                 del snapshot[path]
 
-        return
+            return SyncStatus.DELETED
 
     if local_changed and not remote_changed:
         if local_exists:
@@ -232,13 +244,14 @@ def sync_file(
                 "remote": new_remote_hash,
                 "local": local_hash,
             }
+            return SyncStatus.NEW if not was_in_snapshot else SyncStatus.UPDATED
         else:
             remote.delete(path)
 
             if path in snapshot:
                 del snapshot[path]
 
-        return
+            return SyncStatus.DELETED
 
     if local_exists and remote_exists:
         remote_data = remote.read(path)
@@ -249,13 +262,16 @@ def sync_file(
                 "remote": remote_hash,
                 "local": local_hash,
             }
-            return
+            return SyncStatus.NEW if not was_in_snapshot else SyncStatus.UNCHANGED
+
+    conflict_occurred = False
 
     if local_exists:
         conflict_path = rename_conflict(root, path)
         print(f"CONFLICT {path}")
         print(f"  keeping remote")
         print(f"  renamed local -> {conflict_path}")
+        conflict_occurred = True
 
     if remote_exists:
         target = root / path
@@ -266,6 +282,9 @@ def sync_file(
             "remote": remote_hash,
             "local": new_hash,
         }
+        return SyncStatus.CONFLICT if conflict_occurred else (
+            SyncStatus.NEW if not was_in_snapshot else SyncStatus.UPDATED
+        )
     else:
         target = root / path
 
@@ -275,8 +294,10 @@ def sync_file(
         if path in snapshot:
             del snapshot[path]
 
+        return SyncStatus.CONFLICT if conflict_occurred else SyncStatus.DELETED
 
-def sync(root: Path, remote: Remote, snapshot_path: Path):
+
+def sync(root: Path, remote: Remote, snapshot_path: Path) -> list[tuple[str, SyncStatus]]:
     snapshot = load_snapshot(snapshot_path)
 
     print("Reading local files...")
@@ -291,8 +312,10 @@ def sync(root: Path, remote: Remote, snapshot_path: Path):
         | set(remote_files)
     )
 
+    results: list[tuple[str, SyncStatus]] = []
+
     for path in sorted(paths):
-        sync_file(
+        status = sync_file(
             root,
             remote,
             path,
@@ -301,9 +324,14 @@ def sync(root: Path, remote: Remote, snapshot_path: Path):
             remote_files,
         )
 
+        if status is not None:
+            results.append((path, status))
+
     save_snapshot(snapshot_path, snapshot)
 
     print(f"Synchronized {len(paths)} files.")
+
+    return results
 
 
 def main():

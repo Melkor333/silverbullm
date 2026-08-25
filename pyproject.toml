@@ -6,6 +6,7 @@ dependencies = [
   "deepagents",
   #"langchain",
   "langchain-openrouter",
+  "langchain-ollama",
 ]
 
 [project.optional-dependencies]
@@ -17,3 +18,4 @@ test = [
 [tool.pytest]
 pythonpath = ["src"]
 addopts = ["--import-mode=importlib"]
+log_cli = true

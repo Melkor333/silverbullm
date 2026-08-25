@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from silverbullet_sync import SNAPSHOT_FILE, Remote, sync
+from silverbullet_sync import SNAPSHOT_FILE, Remote, SyncStatus, sync
 
 
 SB = Path(__file__).parent.parent / "bin" / "silverbullet"
@@ -113,11 +113,13 @@ def test_initial_remote_file_is_downloaded(
         b"Hello from SilverBullet\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     assert (
         fake_local / "hello.md"
@@ -137,11 +139,13 @@ def test_initial_local_file_is_uploaded(
         b"Hello from local\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     assert (
         space / "hello.md"
@@ -157,21 +161,25 @@ def test_remote_change_wins(
 
     write_remote(space, "hello.md", b"version 1\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     assert (fake_local / "hello.md").read_bytes() == b"version 1\n"
 
     write_remote(space, "hello.md", b"version 2\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.UPDATED) in results
 
     assert (fake_local / "hello.md").read_bytes() == b"version 2\n"
 
@@ -185,11 +193,13 @@ def test_local_change_is_uploaded(
 
     write_remote(space, "hello.md", b"version 1\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     write_local(
         fake_local,
@@ -197,11 +207,13 @@ def test_local_change_is_uploaded(
         b"version 2\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.UPDATED) in results
 
     assert (
         space / "hello.md"
@@ -217,11 +229,13 @@ def test_conflict_renames_local_and_keeps_remote(
 
     write_remote(space, "hello.md", b"version 1\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     write_local(
         fake_local,
@@ -235,11 +249,14 @@ def test_conflict_renames_local_and_keeps_remote(
         b"remote version\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert results[0][0] == "hello.md"
+    assert results[0][1] == SyncStatus.CONFLICT
 
     assert (
         fake_local / "hello.md"
@@ -266,11 +283,13 @@ def test_remote_deletion_is_propagated(
 
     write_remote(space, "hello.md", b"hello\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     assert (
         space / "hello.md"
@@ -278,11 +297,13 @@ def test_remote_deletion_is_propagated(
 
     (space / "hello.md").unlink()
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.DELETED) in results
 
     assert not (fake_local / "hello.md").exists()
 
@@ -296,19 +317,23 @@ def test_local_deletion_is_propagated(
 
     write_remote(space, "hello.md", b"hello\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     (fake_local / "hello.md").unlink()
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.DELETED) in results
 
     assert not (space / "hello.md").exists()
 
@@ -322,11 +347,13 @@ def test_same_change_is_not_a_conflict(
 
     write_remote(space, "hello.md", b"version 1\n")
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.NEW) in results
 
     write_local(
         fake_local,
@@ -340,11 +367,13 @@ def test_same_change_is_not_a_conflict(
         b"version 2\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("hello.md", SyncStatus.UNCHANGED) in results
 
     assert (
         fake_local / "hello.md"
@@ -374,11 +403,14 @@ def test_nested_files(
         b"todo\n",
     )
 
-    sync(
+    results = sync(
         fake_local,
         Remote(server),
         fake_local / SNAPSHOT_FILE,
     )
+
+    assert ("notes/personal/todo.md", SyncStatus.NEW) in results
+    assert ("notes/work/project.md", SyncStatus.NEW) in results
 
     assert (
         fake_local / "notes/work/project.md"
