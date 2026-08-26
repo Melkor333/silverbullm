@@ -9,17 +9,19 @@ RUN curl -fsSL https://ollama.com/install.sh | sh
 WORKDIR /app
 
 COPY pyproject.toml .
+COPY src/ ./src/
+
 RUN pip install --no-cache-dir .[test]
 
 COPY fetch_silverbullet.sh .
 RUN bash fetch_silverbullet.sh
 
-COPY src/ ./src/
 COPY tests/ ./tests/
+
+COPY entrypoint.sh .
 
 ENV OLLAMA_HOST=0.0.0.0
 
-CMD ollama serve & \
-    sleep 3 && \
-    ollama pull qwen3.5:4b && \
-    python -m pytest tests/ -v
+ENTRYPOINT ["./entrypoint.sh"]
+
+CMD []

@@ -56,7 +56,15 @@ class Remote:
         r = self.session.get(self.url(""))
         r.raise_for_status()
 
-        files = r.json()
+        try:
+            files = r.json()
+        except requests.exceptions.JSONDecodeError:
+            content_type = r.headers.get("content-type", "")
+            preview = r.text[:500]
+            raise RuntimeError(
+                f"Server returned non-JSON response from {self.url('')}: "
+                f"content-type={content_type}, body={preview}"
+            )
 
         result = {}
 
@@ -85,7 +93,7 @@ class Remote:
         r.raise_for_status()
 
 
-def load_snapshot(path: Path) -> dict[str, dict[str, str]]:
+def _load_snapshot(path: Path) -> dict[str, dict[str, str]]:
     if not path.exists():
         return {}
 
@@ -95,7 +103,7 @@ def load_snapshot(path: Path) -> dict[str, dict[str, str]]:
     return data.get("files", {})
 
 
-def save_snapshot(path: Path, snapshot: dict[str, dict[str, str]]):
+def _save_snapshot(path: Path, snapshot: dict[str, dict[str, str]]):
     tmp = path.with_suffix(".tmp")
 
     with tmp.open("w") as f:
@@ -113,7 +121,7 @@ def save_snapshot(path: Path, snapshot: dict[str, dict[str, str]]):
     tmp.replace(path)
 
 
-def local_files(root: Path) -> dict[str, FileState]:
+def _local_files(root: Path) -> dict[str, FileState]:
     result = {}
 
     for path in root.rglob("*"):
@@ -130,7 +138,7 @@ def local_files(root: Path) -> dict[str, FileState]:
     return result
 
 
-def rename_conflict(root: Path, path: str) -> str:
+def _rename_conflict(root: Path, path: str) -> str:
     original = root / path
     directory = original.parent
 
@@ -152,6 +160,60 @@ def rename_conflict(root: Path, path: str) -> str:
             return candidate.relative_to(root).as_posix()
 
         n += 1
+
+
+class Sync:
+    def __init__(self, root: Path, remote: Remote, snapshot_path: Path):
+        self.root = root
+        self.remote = remote
+        self.snapshot_path = snapshot_path
+        self._snapshot: dict[str, dict[str, str]] = _load_snapshot(snapshot_path)
+
+    def sync(self) -> list[tuple[str, SyncStatus]]:
+        print("Reading local files...")
+        local = _local_files(self.root)
+
+        print("Reading remote files...")
+        remote_files = self.remote.list()
+
+        paths = (
+            set(self._snapshot)
+            | set(local)
+            | set(remote_files)
+        )
+
+        results: list[tuple[str, SyncStatus]] = []
+
+        for path in sorted(paths):
+            status = self._sync_file(
+                path,
+                local,
+                remote_files,
+            )
+
+            if status is not None:
+                results.append((path, status))
+
+        _save_snapshot(self.snapshot_path, self._snapshot)
+
+        print(f"Synchronized {len(paths)} files.")
+
+        return results
+
+    def _sync_file(
+        self,
+        path: str,
+        local: dict[str, FileState],
+        remote_files: dict[str, FileState],
+    ) -> SyncStatus | None:
+        return sync_file(
+            self.root,
+            self.remote,
+            path,
+            self._snapshot,
+            local,
+            remote_files,
+        )
 
 
 def sync_file(
@@ -267,7 +329,7 @@ def sync_file(
     conflict_occurred = False
 
     if local_exists:
-        conflict_path = rename_conflict(root, path)
+        conflict_path = _rename_conflict(root, path)
         print(f"CONFLICT {path}")
         print(f"  keeping remote")
         print(f"  renamed local -> {conflict_path}")
@@ -298,40 +360,8 @@ def sync_file(
 
 
 def sync(root: Path, remote: Remote, snapshot_path: Path) -> list[tuple[str, SyncStatus]]:
-    snapshot = load_snapshot(snapshot_path)
-
-    print("Reading local files...")
-    local = local_files(root)
-
-    print("Reading remote files...")
-    remote_files = remote.list()
-
-    paths = (
-        set(snapshot)
-        | set(local)
-        | set(remote_files)
-    )
-
-    results: list[tuple[str, SyncStatus]] = []
-
-    for path in sorted(paths):
-        status = sync_file(
-            root,
-            remote,
-            path,
-            snapshot,
-            local,
-            remote_files,
-        )
-
-        if status is not None:
-            results.append((path, status))
-
-    save_snapshot(snapshot_path, snapshot)
-
-    print(f"Synchronized {len(paths)} files.")
-
-    return results
+    s = Sync(root, remote, snapshot_path)
+    return s.sync()
 
 
 def main():
@@ -350,7 +380,7 @@ def main():
 
     parser.add_argument(
         "--token",
-        help="Authentication token",
+        help="Silverbullet authentication token",
     )
 
     parser.add_argument(
@@ -378,7 +408,8 @@ def main():
         args.token,
     )
 
-    sync(root, remote, snapshot)
+    s = Sync(root, remote, snapshot)
+    s.sync()
 
     return 0
 

@@ -12,7 +12,7 @@ from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
 from langchain_core.outputs import LLMResult
 
-from log import LOG_NAME
+from .log import LOG_NAME
 
 BASE_PROMPT = """
 You are a Member of a Wiki Maintainer team.

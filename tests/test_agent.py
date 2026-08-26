@@ -1,6 +1,6 @@
 import pytest
 
-from agent import Agent
+from silverbullm.agent import Agent
 
 
 def test_agent_set_prompt_then_invoke(wiki_dir, fake_model):

@@ -3,8 +3,10 @@ name = "silverbullm"
 version = "2026.0.0"
 #dynamic = ["version"]
 dependencies = [
+  "click",
   "deepagents",
-  #"langchain",
+  "langchain-openai",
+  "langchain-anthropic",
   "langchain-openrouter",
   "langchain-ollama",
 ]
@@ -19,3 +21,6 @@ test = [
 pythonpath = ["src"]
 addopts = ["--import-mode=importlib"]
 log_cli = true
+
+[project.scripts]
+silverbullm = "silverbullm.cli:main"

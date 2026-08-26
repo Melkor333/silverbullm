@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 import requests
 
-from silverbullet_sync import SNAPSHOT_FILE, Remote, SyncStatus, sync
+from silverbullm.sync import SNAPSHOT_FILE, Remote, SyncStatus, sync
 
 
 SB = Path(__file__).parent.parent / "bin" / "silverbullet"
