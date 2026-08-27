@@ -1,14 +1,14 @@
 import re
 from pathlib import Path
 
-from silverbullm.log import LOG_NAME, Source, update_log
+from silverbullm.log import LOG_NAME, Source, now, update_log
 
 
 def test_update_log_creates_file(tmp_path):
     root = tmp_path / "wiki"
     root.mkdir()
 
-    update_log(root, Source.SYNC, "Test sync", "- page_a.md: new")
+    update_log(root, Source.SYNC, "Test sync", "- page_a.md: new", now())
 
     log_path = root / LOG_NAME
     assert log_path.exists()
@@ -18,8 +18,8 @@ def test_update_log_appends(tmp_path):
     root = tmp_path / "wiki"
     root.mkdir()
 
-    update_log(root, Source.SYNC, "First", "first desc")
-    update_log(root, Source.INGEST, "Second", "second desc")
+    update_log(root, Source.SYNC, "First", "first desc", now())
+    update_log(root, Source.INGEST, "Second", "second desc", now())
 
     content = (root / LOG_NAME).read_text()
     lines = content.splitlines()
@@ -36,7 +36,7 @@ def test_update_log_format(tmp_path):
     root = tmp_path / "wiki"
     root.mkdir()
 
-    update_log(root, Source.INDEX, "Indexed space", "- 42 files indexed")
+    update_log(root, Source.INDEX, "Indexed space", "- 42 files indexed", now())
 
     content = (root / LOG_NAME).read_text()
     assert re.match(
@@ -49,7 +49,7 @@ def test_update_log_empty_desc(tmp_path):
     root = tmp_path / "wiki"
     root.mkdir()
 
-    update_log(root, Source.SYNC, "No changes", "")
+    update_log(root, Source.SYNC, "No changes", "", now())
 
     content = (root / LOG_NAME).read_text()
     assert content.endswith("No changes\n\n")
@@ -59,7 +59,7 @@ def test_update_log_multiline_desc(tmp_path):
     root = tmp_path / "wiki"
     root.mkdir()
 
-    update_log(root, Source.SYNC, "Multi", "- page_a.md: new\n- page_b.md: updated")
+    update_log(root, Source.SYNC, "Multi", "- page_a.md: new\n- page_b.md: updated", now())
 
     content = (root / LOG_NAME).read_text()
     lines = content.splitlines()

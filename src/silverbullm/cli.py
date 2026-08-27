@@ -4,8 +4,9 @@ from pathlib import Path
 import click
 
 from .agent import Agent
+from .gitdir import GitDir
 from .link_agent import LinkAgent
-from .log import LOG_NAME, Source, update_log
+from .log import LOG_NAME, Source, now, update_log
 from .sync import SNAPSHOT_FILE, Remote, Sync, SyncStatus
 
 
@@ -15,6 +16,7 @@ def _changed(results: list[tuple[str, SyncStatus]]) -> list[tuple[str, SyncStatu
         for path, status in results
         if status in (SyncStatus.NEW, SyncStatus.UPDATED, SyncStatus.EDITED, SyncStatus.CONFLICT)
         and path != LOG_NAME
+        and not path.startswith("diffs/")
     ]
 
 
@@ -67,6 +69,8 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
     sync_obj = Sync(root, remote, snapshot)
     agent = Agent(root, model=model, verbose=verbose)
     link_agent = LinkAgent(agent)
+    gd = GitDir(root)
+    gd.snapshot()
 
     remote_changes = True
 
@@ -81,6 +85,7 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
                 Source.SYNC,
                 "Synced with remote",
                 "\n".join(f"- {p}: {s.value}" for p, s in results if s != SyncStatus.UNCHANGED),
+                now(),
             )
 
         changes = _changed(results)
@@ -89,11 +94,14 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
             click.echo(f"{len(changes)} changed file(s), linking …")
             link_output = link_agent.invoke(changes)
 
+            link_ts = now()
+            gd.diff(link_ts)
             update_log(
                 root,
                 link_agent.source(),
                 "Linked files",
                 "\n".join(f"- {p}: {s.value}" for p, s in changes) + f"\n\n{link_output}",
+                link_ts,
             )
 
             click.echo("Uploading linked files …")
@@ -106,6 +114,7 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
                     Source.SYNC,
                     "Uploaded linked files",
                     "\n".join(f"- {p}: {s.value}" for p, s in results if s != SyncStatus.UNCHANGED),
+                    now(),
                 )
 
             remote_changes = any(
