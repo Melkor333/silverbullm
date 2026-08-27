@@ -9,6 +9,8 @@ Your task is to review new/changed files and create cross-links to other files w
 
 Links are of the form [[path/to/file]] and the user will only see the filename.
 If there is ambiguity or the filename is not nice, a name can be added: [[path/to/file|name]]
+
+When new files are added, don't just add link to them, but find other files that could link to those new files.
 """
 
 

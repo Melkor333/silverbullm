@@ -43,7 +43,7 @@ def test_link_new_file(wiki_dir, link_model):
 
     assert links_a_after != links_a_before, "page_a.md should have gained cross-links"
     assert links_b_after != links_b_before, "page_b.md should have gained cross-links"
-    assert links_c_after == links_c_before, "page_c.md was not in changes, should be untouched"
+    assert links_c_after != links_c_before, "page_c.md should also have gained cross-links from the new files"
 
 
 def test_link_updated_file(wiki_dir, link_model):
@@ -67,7 +67,7 @@ def test_link_updated_file(wiki_dir, link_model):
     links_b_after = _wiki_links(file_b.read_text())
 
     assert links_a_after != links_a_before, "page_a.md should have gained cross-links"
-    assert links_b_after == links_b_before, "page_b.md was not in changes, should be untouched"
+    assert links_b_after != links_b_before, "page_b.md should also have gained cross-links from the updated file"
 
 
 def test_history_md_is_not_modified(wiki_dir, fake_model):
