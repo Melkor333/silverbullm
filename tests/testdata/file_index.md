@@ -1,0 +1,3 @@
+- [page_a.md] - A page about concepts and details
+- [page_b.md] - Related to page A, covers important topics
+- [subdir/page_c.md] - A nested page with related content

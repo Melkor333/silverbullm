@@ -38,7 +38,7 @@ def wiki_dir(tmp_path):
 
 
 @pytest.fixture
-def link_model():
+def real_model():
     if os.environ.get("OPENROUTER_API_KEY"):
         return "openrouter:openrouter/free"
     models = _ollama_models()

@@ -3,8 +3,10 @@ from pathlib import Path
 
 import click
 
-from .agent import Agent
+from .agent import DeepAgent
+from .chat import ChatClient
 from .gitdir import GitDir
+from .index_agent import INDEX_FILE, IndexAgent
 from .link_agent import LinkAgent
 from .log import LOG_NAME, Source, now, update_log
 from .sync import SNAPSHOT_FILE, Remote, Sync, SyncStatus
@@ -16,6 +18,7 @@ def _changed(results: list[tuple[str, SyncStatus]]) -> list[tuple[str, SyncStatu
         for path, status in results
         if status in (SyncStatus.NEW, SyncStatus.UPDATED, SyncStatus.EDITED, SyncStatus.CONFLICT)
         and path != LOG_NAME
+        and path != INDEX_FILE
         and not path.startswith("diffs/")
     ]
 
@@ -67,8 +70,10 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
     snapshot = root / SNAPSHOT_FILE
     remote = Remote(server, token)
     sync_obj = Sync(root, remote, snapshot)
-    agent = Agent(root, model=model, verbose=verbose)
+    agent = DeepAgent(root, model=model, verbose=verbose)
     link_agent = LinkAgent(agent)
+    chat = ChatClient(model=model)
+    index_agent = IndexAgent(root, chat)
     gd = GitDir(root)
     gd.snapshot()
 
@@ -116,6 +121,18 @@ def main(directory: Path, server: str, token: str | None, model: str, interval: 
                     "\n".join(f"- {p}: {s.value}" for p, s in results if s != SyncStatus.UNCHANGED),
                     now(),
                 )
+
+            click.echo(f"Indexing …")
+            index_output = index_agent.invoke(changes)
+            index_ts = now()
+            gd.diff(index_ts)
+            update_log(
+                root,
+                index_agent.source(),
+                "Indexed files",
+                index_output,
+                index_ts,
+            )
 
             remote_changes = any(
                 status

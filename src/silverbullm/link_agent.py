@@ -1,6 +1,6 @@
 from functools import reduce
 
-from .agent import Agent
+from .agent import DeepAgent
 from .log import Source
 from .sync import SyncStatus
 
@@ -15,7 +15,7 @@ When new files are added, don't just add link to them, but find other files that
 
 
 class LinkAgent:
-    def __init__(self, agent: Agent):
+    def __init__(self, agent: DeepAgent):
         self._agent = agent
         self._agent.set_prompt(LINK_PROMPT)
 

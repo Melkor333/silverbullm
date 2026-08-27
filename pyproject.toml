@@ -15,6 +15,7 @@ dependencies = [
 test = [
     "pytest",
     "pyfakefs",
+    "rope",
 ]
 
 [tool.pytest]

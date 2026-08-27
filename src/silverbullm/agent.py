@@ -115,7 +115,7 @@ class VerboseCallbackHandler(BaseCallbackHandler):
         print("╚══════════════╝")
 
 
-class Agent:
+class DeepAgent:
     def __init__(self, root: pathlib.Path, model=model, verbose: bool | None = None):
         self.root = root
         self.model = model
